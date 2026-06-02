@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📦 คำนวณระยะกล่องระแนง</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#F5F2EC;--surface:#fff;--surface2:#F0EDE6;--border:#D8D3C8;
+  --accent:#2A5C8A;--accent2:#E8A020;--text:#1A1714;--text2:#6B6560;
+  --text3:#9B9590;--danger:#C0392B;--success:#1A6B3A;
+  --radius:6px;--radius-lg:10px;
+  --font:'IBM Plex Sans Thai',sans-serif;--mono:'IBM Plex Mono',monospace;
+}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;padding:24px 16px 48px}
+.app{max-width:860px;margin:0 auto}
+header{display:flex;align-items:baseline;gap:12px;margin-bottom:22px;padding-bottom:16px;border-bottom:1.5px solid var(--border)}
+header h1{font-size:22px;font-weight:600;letter-spacing:-.3px}
+header p{font-size:13px;color:var(--text2)}
+.preview-wrap{position:relative;margin-bottom:20px;border-radius:var(--radius-lg);overflow:hidden;border:1px solid var(--border);background:#2C1A0A}
+#previewCanvas{width:100%;display:block}
+.preview-label{position:absolute;bottom:0;left:0;right:0;padding:10px 16px;font-size:12px;color:rgba(255,220,160,.75);background:linear-gradient(transparent,rgba(20,10,2,.78));font-family:var(--mono);letter-spacing:.3px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+@media(max-width:560px){.grid2{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px 20px}
+.card-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--text2);margin-bottom:14px}
+.field{margin-bottom:12px}.field:last-child{margin-bottom:0}
+.field label{display:block;font-size:12px;color:var(--text2);margin-bottom:5px;font-weight:500}
+.field-row{display:flex;align-items:center;gap:8px}
+input[type=number]{width:100%;height:38px;border:1px solid var(--border);border-radius:var(--radius);padding:0 10px;font-size:14px;font-family:var(--mono);background:var(--surface2);color:var(--text);outline:none;transition:border-color .15s,background .15s}
+input[type=number]:focus{border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 3px rgba(42,92,138,.08)}
+input[type=number].computed{background:#EAF3E0;border-color:#7AB648;color:#2A5C1A}
+.unit{font-size:12px;color:var(--text3);white-space:nowrap;font-family:var(--mono)}
+.hint{font-size:11px;color:var(--text3);padding:8px 10px;background:#FBF8F0;border-left:2.5px solid var(--accent2);border-radius:0 var(--radius) var(--radius) 0;line-height:1.7}
+.btn-row{display:flex;gap:10px;margin-bottom:20px}
+button{font-family:var(--font);cursor:pointer;border:none;border-radius:var(--radius);font-size:14px;font-weight:500;transition:all .15s}
+.btn-primary{flex:1;height:42px;background:var(--accent);color:#fff}
+.btn-primary:hover{background:#1E4870}.btn-primary:active{transform:scale(.98)}
+.btn-reset{height:42px;padding:0 16px;background:var(--surface);border:1px solid var(--border);color:var(--text2)}
+.btn-reset:hover{background:var(--surface2)}
+.btn-dir{height:34px;padding:0 14px;background:var(--surface2);border:1px solid var(--border);color:var(--text2);font-size:12px;font-family:var(--mono);border-radius:4px;flex:1}
+.btn-dir:hover{background:var(--surface);color:var(--text)}
+.btn-dir.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn-expand{height:32px;padding:0 12px;background:#1A3D5C;color:#A8D4F8;border:1px solid #2A5C8A;font-size:12px;font-family:var(--mono);border-radius:4px}
+.btn-expand:hover{background:#2A5C8A;color:#fff}
+.btn-export{height:34px;padding:0 12px;background:var(--surface);border:1px solid var(--border);color:var(--text2);font-size:12px}
+.btn-export:hover{background:var(--surface2)}
+.error-box{display:none;background:#FEF0EE;border:1px solid #F5C6C0;border-radius:var(--radius);padding:10px 14px;font-size:13px;color:var(--danger);margin-bottom:16px}
+.warn-box{display:none;background:#FBF8F0;border:1px solid #E8D8A0;border-radius:var(--radius);padding:10px 14px;font-size:13px;color:#7A5A00;margin-bottom:16px}
+#results{display:none}
+.summary-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px}
+@media(max-width:560px){.summary-row{grid-template-columns:repeat(2,1fr)}}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;text-align:center}
+.stat-label{font-size:11px;color:var(--text2);margin-bottom:4px}
+.stat-val{font-size:20px;font-weight:600;font-family:var(--mono)}
+.stat-unit{font-size:11px;color:var(--text3)}
+.answer-card{grid-column:1/-1;background:#FFF8E8;border:2px solid var(--accent2);box-shadow:0 4px 14px rgba(232,160,32,.16)}
+.answer-card .stat-label{color:#8A5A00;font-weight:600}
+.answer-card .stat-val{font-size:30px;color:#8A4A00!important}
+.suggest-card{background:var(--surface);border:1px solid #7AB648;border-radius:var(--radius-lg);padding:16px 20px;margin-bottom:20px}
+.suggest-title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--success);margin-bottom:4px}
+.suggest-sub{font-size:11px;color:var(--text3);margin-bottom:14px}
+.suggest-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.suggest-btn{background:#F4FAF0;border:1px solid #A8D880;border-radius:var(--radius);padding:10px 12px;text-align:left;cursor:pointer;transition:all .15s;display:flex;flex-direction:column;gap:3px}
+.suggest-btn:hover{background:#E4F5D8;border-color:#7AB648;transform:translateY(-1px)}
+.suggest-gap{font-size:15px;font-weight:600;font-family:var(--mono);color:var(--success)}
+.suggest-meta{font-size:11px;color:var(--text2)}
+.suggest-none{font-size:13px;color:var(--text3);padding:6px 0}
+.viz-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;margin-bottom:20px}
+.viz-title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--text2);margin-bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.viz-legend{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2)}
+.legend-swatch{width:14px;height:14px;border-radius:3px}
+#simCanvas{display:block;border-radius:var(--radius);border:1px solid var(--border);cursor:default;max-width:100%}
+#tooltip{position:fixed;background:rgba(20,16,10,.88);color:#fff;font-size:12px;font-family:var(--mono);padding:6px 10px;border-radius:var(--radius);pointer-events:none;display:none;z-index:100;line-height:1.6}
+.table-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;margin-bottom:20px}
+.table-header{padding:10px 18px;border-bottom:1px solid var(--border);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--text2);background:var(--surface2);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.table-scroll{overflow-x:auto;max-height:320px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{position:sticky;top:0;background:var(--surface2);padding:9px 14px;text-align:left;font-weight:600;font-size:11px;color:var(--text2);border-bottom:1px solid var(--border);white-space:nowrap}
+th:not(:first-child){text-align:right}
+td{padding:8px 14px;border-bottom:.5px solid var(--border);white-space:nowrap}
+td:not(:first-child){text-align:right;font-family:var(--mono)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--surface2)}
+.badge{display:inline-block;padding:2px 7px;border-radius:20px;font-size:10px;font-weight:600}
+.badge-computed{background:#EAF3E0;color:#2A5C1A;border:1px solid #7AB648}
+.badge-given{background:#EAF0FA;color:#1A3D6A;border:1px solid #7AACDB}
+#cadModal{display:none;position:fixed;inset:0;z-index:1000;background:#1A1A2E;flex-direction:column}
+#cadModal.open{display:flex}
+.cad-toolbar{display:flex;align-items:center;gap:8px;padding:10px 16px;background:#0F0F1A;border-bottom:1px solid #2A2A4A;flex-shrink:0;flex-wrap:wrap}
+.cad-title{font-family:var(--mono);font-size:13px;color:#A8D4F8;font-weight:600;margin-right:auto}
+.cad-btn{height:32px;padding:0 12px;background:#1E1E3A;border:1px solid #3A3A6A;color:#C8D8F8;font-size:12px;font-family:var(--mono);border-radius:4px;cursor:pointer}
+.cad-btn:hover{background:#2A2A5A;color:#fff}
+.cad-zoom-info{font-family:var(--mono);font-size:11px;color:#6A8AB8;padding:0 4px}
+.cad-wrap{flex:1;overflow:auto;position:relative;cursor:grab;user-select:none}
+.cad-wrap.grabbing{cursor:grabbing}
+#cadCanvas{display:block;background:#1A1A2E}
+.cad-statusbar{display:flex;align-items:center;gap:16px;padding:6px 16px;background:#0F0F1A;border-top:1px solid #2A2A4A;flex-shrink:0;font-family:var(--mono);font-size:11px;color:#6A8AB8;flex-wrap:wrap}
+.cad-status-item span{color:#A8D4F8}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>📦 คำนวณระยะกล่องระแนง</h1>
+    <p>Slat Box Position Calculator</p>
+  </header>
+  <div class="preview-wrap">
+    <canvas id="previewCanvas"></canvas>
+    <div class="preview-label">ตัวอย่างระแนงไม้ — กรอกข้อมูลแล้วกดคำนวณ</div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <div class="card-label">ขนาดพื้นที่และระแนง</div>
+      <div class="field">
+        <label id="labelB1">ความยาวรวม — แนวนอน (B1)</label>
+        <div class="field-row"><input type="number" id="totalLength" placeholder="เช่น 200" min="0.01" step="any"><span class="unit">ซม.</span></div>
+      </div>
+      <div class="field">
+        <label id="labelH">ความสูงพื้นที่ — แนวตั้ง (H)</label>
+        <div class="field-row"><input type="number" id="boxHeight" placeholder="เช่น 300" min="0.01" step="any"><span class="unit">ซม.</span></div>
+      </div>
+      <div class="field">
+        <label>ความยาวระแนงต่อเส้น (L)</label>
+        <div class="field-row"><input type="number" id="slatLength" value="630" placeholder="630" min="0.01" step="any"><span class="unit">ซม.</span></div>
+      </div>
+      <div class="field">
+        <label>ทิศทางการเรียงกล่อง</label>
+        <div class="field-row">
+          <button class="btn-dir active" id="dirH" onclick="setDir('H')">↕ แนวตั้ง</button>
+          <button class="btn-dir" id="dirV" onclick="setDir('V')">↔ แนวนอน</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-label">ขนาดกล่องและระยะห่าง</div>
+      <div class="field">
+        <label>ขนาดกล่อง (B3)</label>
+        <div class="field-row"><input type="number" id="boxSize" placeholder="เช่น 2" min="0.01" step="any"><span class="unit">ซม.</span></div>
+      </div>
+      <div class="field">
+        <label>ระยะห่าง gap (B4) <span id="badge4" class="badge" style="display:none"></span></label>
+        <div class="field-row"><input type="number" id="gap" placeholder="เว้นว่างเพื่อคำนวณ" min="0" step="any"><span class="unit">ซม.</span></div>
+      </div>
+      <div class="field">
+        <label>จำนวนกล่อง (B2) <span id="badge2" class="badge" style="display:none"></span></label>
+        <div class="field-row"><input type="number" id="boxCount" placeholder="เว้นว่างเพื่อคำนวณ" min="1" step="1"><span class="unit">ใบ</span></div>
+      </div>
+      <div class="hint">
+        กรอก <strong>จำนวนกล่อง (B2)</strong> → คำนวณ gap ให้<br>
+        กรอก <strong>gap (B4)</strong> → คำนวณจำนวนกล่องให้<br>
+        กรอกทั้งคู่ → ยึด <strong>จำนวนกล่อง</strong>
+      </div>
+    </div>
+  </div>
+  <div class="btn-row">
+    <button class="btn-primary" onclick="calculate()">คำนวณ &amp; แสดงภาพจำลอง</button>
+    <button class="btn-reset" onclick="clearAll()">ล้าง</button>
+  </div>
+  <div class="error-box" id="errorBox"></div>
+  <div class="warn-box" id="warnBox"></div>
+  <div id="results">
+    <div class="summary-row" id="summaryRow"></div>
+    <div class="suggest-card" id="suggestCard" style="display:none">
+      <div class="suggest-title">✅ ระยะที่ลงตัว (remaining = 0)</div>
+      <div class="suggest-sub">คลิกเพื่อใช้ค่านี้แทน</div>
+      <div class="suggest-grid" id="suggestGrid"></div>
+    </div>
+    <div class="viz-card">
+      <div class="viz-title">
+        📐 <span id="vizTitleText">ภาพจำลองตำแหน่งกล่อง</span>
+        <button class="btn-expand" onclick="openCAD()">⬛ ดูแบบขยาย</button>
+        <span style="font-size:10px;font-weight:400;color:var(--text3)">hover เพื่อดูตำแหน่ง</span>
+      </div>
+      <div class="viz-legend">
+        <div class="legend-item"><div class="legend-swatch" style="background:linear-gradient(135deg,#A86830,#6B3A18);border:1px solid #4A2A0E"></div><span>กล่องระแนง</span></div>
+        <div class="legend-item"><div class="legend-swatch" style="background:rgba(232,160,32,.25);border:1px dashed rgba(232,160,32,.7)"></div><span>ระยะห่าง (gap)</span></div>
+        <div class="legend-item"><div class="legend-swatch" style="background:rgba(180,180,180,.15);border:1px dashed #bbb"></div><span>พื้นที่เหลือ</span></div>
+      </div>
+      <canvas id="simCanvas"></canvas>
+    </div>
+    <div class="table-card">
+      <div class="table-header">
+        <span>ตารางตำแหน่ง — <span id="rowCount"></span></span>
+        <button class="btn-export" onclick="exportCSV()">⬇ Export CSV</button>
+      </div>
+      <div class="table-scroll"><table id="posTable"></table></div>
+    </div>
+  </div>
+</div>
+<div id="tooltip"></div>
+<div id="cadModal">
+  <div class="cad-toolbar">
+    <span class="cad-title">📐 AutoCAD View — ระยะกล่องระแนง</span>
+    <button class="cad-btn" onclick="cadZoomBtn(1.25)">＋ Zoom In</button>
+    <button class="cad-btn" onclick="cadZoomBtn(0.8)">－ Zoom Out</button>
+    <button class="cad-btn" onclick="cadFit()">⊡ Fit</button>
+    <span class="cad-zoom-info" id="cadZoomInfo">100%</span>
+    <button class="cad-btn" onclick="closeCAD()">✕ ปิด</button>
+  </div>
+  <div class="cad-wrap" id="cadWrap"><canvas id="cadCanvas"></canvas></div>
+  <div class="cad-statusbar">
+    <div class="cad-status-item">กล่อง: <span id="stBoxCount">—</span></div>
+    <div class="cad-status-item">ขนาด: <span id="stBoxSize">—</span> ซม.</div>
+    <div class="cad-status-item">gap: <span id="stGap">—</span> ซม.</div>
+    <div class="cad-status-item">รวม: <span id="stTotal">—</span> ซม.</div>
+    <div class="cad-status-item">สูง: <span id="stHeight">—</span> ซม.</div>
+    <div class="cad-status-item">เหลือ: <span id="stRem">—</span> ซม.</div>
+    <div style="margin-left:auto">scroll=เลื่อน · drag=ลาก · +/-=zoom</div>
+  </div>
+</div>
+
+<script>
+const MAX_DRAW = 200;
+let lastResult = null, boxRects = [];
+let slotDir = 'H';
+let cadZoomLevel = 10, cadOffsetX = 60, cadOffsetY = 60;
+let cadDragging = false, cadDragStart = {x:0,y:0}, cadDragOrigin = {x:0,y:0};
+
+document.querySelectorAll('input[type=number]').forEach(el => {
+  el.addEventListener('keydown', e => { if (e.key === 'Enter') calculate(); });
+});
+
+function setDir(d) {
+  if (slotDir === d) return;
+  const b1El = document.getElementById('totalLength');
+  const hEl = document.getElementById('boxHeight');
+  const tmp = b1El.value; b1El.value = hEl.value; hEl.value = tmp;
+  document.getElementById('boxCount').value = '';
+  document.getElementById('boxCount').classList.remove('computed');
+  document.getElementById('gap').classList.remove('computed');
+  document.getElementById('badge4').style.display = 'none';
+  document.getElementById('badge2').style.display = 'none';
+  slotDir = d;
+  document.getElementById('dirH').classList.toggle('active', d === 'H');
+  document.getElementById('dirV').classList.toggle('active', d === 'V');
+  if (d === 'H') {
+    document.getElementById('labelB1').textContent = 'ความยาวรวม — แนวนอน (B1)';
+    document.getElementById('labelH').textContent = 'ความสูงพื้นที่ — แนวตั้ง (H)';
+  } else {
+    document.getElementById('labelB1').textContent = 'ความสูงรวม — แนวตั้ง (B1)';
+    document.getElementById('labelH').textContent = 'ความกว้างพื้นที่ — แนวนอน (H)';
+  }
+  calculate();
+}
+
+function showError(msg) {
+  document.getElementById('errorBox').textContent = msg;
+  document.getElementById('errorBox').style.display = 'block';
+  document.getElementById('warnBox').style.display = 'none';
+  document.getElementById('results').style.display = 'none';
+}
+function hideError() { document.getElementById('errorBox').style.display = 'none'; }
+function showWarn(msg) { document.getElementById('warnBox').textContent = msg; document.getElementById('warnBox').style.display = 'block'; }
+function hideWarn() { document.getElementById('warnBox').style.display = 'none'; }
+
+function calculate() {
+  hideError(); hideWarn(); boxRects = [];
+  const totalLength = parseFloat(document.getElementById('totalLength').value);
+  const boxSize = parseFloat(document.getElementById('boxSize').value);
+  const rawBC = document.getElementById('boxCount').value.trim();
+  const rawGap = document.getElementById('gap').value.trim();
+
+  if (!isFinite(totalLength) || !isFinite(boxSize)) return showError('กรุณากรอก B1 และ B3');
+  if (totalLength <= 0 || boxSize <= 0) return showError('B1 และ B3 ต้องมากกว่า 0');
+  if (boxSize > totalLength) return showError('ขนาดกล่องมากกว่าความยาวรวม');
+
+  const hasBC = rawBC !== '' && isFinite(parseFloat(rawBC)) && parseFloat(rawBC) > 0;
+  const hasGap = rawGap !== '' && isFinite(parseFloat(rawGap)) && parseFloat(rawGap) >= 0;
+
+  if (!hasBC && !hasGap) {
+    document.getElementById('results').style.display = 'block';
+    document.getElementById('summaryRow').innerHTML = '';
+    document.getElementById('posTable').innerHTML = '';
+    document.getElementById('rowCount').textContent = '';
+    const cv = document.getElementById('simCanvas');
+    cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+    renderSuggestions({totalLength, boxSize, gap: null, remaining: 1});
+    return;
+  }
+
+  let boxCount, gap;
+  if (hasBC) {
+    boxCount = Math.max(1, Math.floor(parseFloat(rawBC)));
+    if (boxCount === 1) {
+      gap = 0;
+      if (hasGap) showWarn('⚠ กล่อง 1 ใบ — gap ถูกละเว้น');
+    } else {
+      gap = (totalLength - boxCount * boxSize) / (boxCount - 1);
+      if (gap < 0) return showError('ความยาวรวมไม่พอ');
+    }
+    if (gap === 0 && boxCount > 1) showWarn('⚠ gap=0 กล่องจะชิดกัน');
+    const gi = document.getElementById('gap');
+    gi.value = gap.toFixed(3); gi.classList.add('computed');
+    document.getElementById('boxCount').classList.remove('computed');
+    setBadge('badge2', 'ป้อน', 'badge-given');
+    setBadge('badge4', 'คำนวณ', 'badge-computed');
+  } else {
+    gap = parseFloat(rawGap);
+    const step = boxSize + gap;
+    boxCount = Math.floor((totalLength + gap) / step);
+    if (boxCount <= 0) return showError('ความยาวรวมไม่พอ');
+    if (gap === 0) showWarn('⚠ gap=0 กล่องจะชิดกัน');
+    const bi = document.getElementById('boxCount');
+    bi.value = boxCount; bi.classList.add('computed');
+    document.getElementById('gap').classList.remove('computed');
+    setBadge('badge4', 'ป้อน', 'badge-given');
+    setBadge('badge2', 'คำนวณ', 'badge-computed');
+  }
+
+  const usedLength = boxCount * boxSize + Math.max(0, boxCount - 1) * gap;
+  const remaining = totalLength - usedLength;
+  const boxHeight = parseFloat(document.getElementById('boxHeight').value) || 0;
+  const slatLength = parseFloat(document.getElementById('slatLength').value) || 0;
+  let slatsPerRow = 1, totalSlats = 0, wastePerSlat = 0;
+  if (slatLength > 0 && boxHeight > 0) {
+    slatsPerRow = Math.ceil(boxHeight / slatLength);
+    const usedPerSlat = boxHeight / slatsPerRow;
+    wastePerSlat = slatLength - usedPerSlat;
+    totalSlats = boxCount * slatsPerRow;
+  }
+
+  lastResult = {totalLength, boxSize, boxCount, gap, usedLength, remaining, boxHeight, slatLength, slatsPerRow, totalSlats, wastePerSlat};
+  renderSummary(lastResult);
+  renderSuggestions({totalLength, boxSize, gap: hasGap ? gap : null, remaining});
+  document.getElementById('results').style.display = 'block';
+  setTimeout(() => drawMain(lastResult), 60);
+  renderTable(lastResult);
+  document.getElementById('results').scrollIntoView({behavior: 'smooth', block: 'nearest'});
+}
+
+function setBadge(id, t, cls) {
+  const el = document.getElementById(id);
+  el.textContent = t; el.className = 'badge ' + cls; el.style.display = '';
+}
+
+function renderSummary({boxCount, gap, usedLength, remaining, slatLength, boxHeight, slatsPerRow, totalSlats, wastePerSlat}) {
+  const rc = remaining < 0.01 ? 'var(--success)' : 'var(--text)';
+  const cards = [
+    {label: 'ระยะห่าง gap', val: gap.toFixed(2), unit: 'ซม.', c: ''},
+    {label: 'ความยาวที่ใช้', val: usedLength.toFixed(2), unit: 'ซม.', c: ''},
+    {label: 'พื้นที่เหลือ', val: remaining.toFixed(2), unit: 'ซม.', c: rc},
+  ];
+  if (slatLength > 0 && boxHeight > 0) {
+    cards.push(
+      {label: 'เส้นต่อ 1 แนว', val: slatsPerRow, unit: 'เส้น', c: ''},
+      {label: 'ระแนงทั้งหมด', val: totalSlats, unit: 'เส้น', c: 'var(--accent)'},
+      {label: 'เศษตัดทิ้ง/เส้น', val: wastePerSlat.toFixed(2), unit: 'ซม.', c: ''}
+    );
+  }
+  const normalCards = cards.map(c =>
+    `<div class="stat"><div class="stat-label">${c.label}</div><div class="stat-val" style="color:${c.c || 'var(--text)'}">${c.val}</div><div class="stat-unit">${c.unit}</div></div>`
+  ).join('');
+  const answerCard = `<div class="stat answer-card"><div class="stat-label">คำตอบ — จำนวนกล่องทั้งหมด</div><div class="stat-val">${boxCount}</div><div class="stat-unit">กล่อง</div></div>`;
+  document.getElementById('summaryRow').innerHTML = normalCards + answerCard;
+}
+
+function renderSuggestions({totalLength, boxSize, gap: currentGap, remaining}) {
+  const card = document.getElementById('suggestCard'), grid = document.getElementById('suggestGrid');
+  if (Math.abs(remaining) < 0.01) { card.style.display = 'none'; return; }
+  const STEP = 0.01, SEARCH = 2000;
+  const candidates = [], seen = new Set();
+  if (currentGap != null) {
+    for (let d = 0; d <= SEARCH; d++) {
+      const offs = d === 0 ? [0] : [-d, d];
+      for (const off of offs) {
+        const g = Math.round((currentGap + off * STEP) * 100) / 100;
+        if (g < 0) continue;
+        const key = g.toFixed(2);
+        if (seen.has(key)) continue; seen.add(key);
+        const step = boxSize + g; if (step <= 0) continue;
+        const n = Math.round((totalLength + g) / step); if (n < 1) continue;
+        const used = n * boxSize + Math.max(0, n - 1) * g;
+        if (Math.abs(totalLength - used) < 0.01) { candidates.push({n, g}); if (candidates.length >= 3) break; }
+      }
+      if (candidates.length >= 3) break;
+    }
+  } else {
+    for (let d = 0; d <= SEARCH && candidates.length < 3; d++) {
+      const g = Math.round((1.0 + d * STEP) * 100) / 100;
+      const key = g.toFixed(2);
+      if (seen.has(key)) continue; seen.add(key);
+      const step = boxSize + g; if (step <= 0) continue;
+      const n = Math.round((totalLength + g) / step); if (n < 1) continue;
+      const used = n * boxSize + Math.max(0, n - 1) * g;
+      if (Math.abs(totalLength - used) < 0.01) candidates.push({n, g});
+    }
+  }
+  if (candidates.length === 0) {
+    grid.innerHTML = '<div class="suggest-none">ไม่พบระยะที่ลงตัว ลองปรับ B1 หรือ B3</div>';
+    card.style.display = 'block'; return;
+  }
+  grid.innerHTML = candidates.map(s =>
+    `<button class="suggest-btn" onclick="applySuggestion(${s.n},${s.g})"><span class="suggest-gap">gap = ${s.g.toFixed(2)} ซม.</span><span class="suggest-meta">${s.n} กล่อง · remaining = 0</span></button>`
+  ).join('');
+  card.style.display = 'block';
+}
+
+function applySuggestion(n, g) {
+  document.getElementById('boxCount').value = n;
+  document.getElementById('gap').value = '';
+  document.getElementById('boxCount').classList.remove('computed');
+  document.getElementById('gap').classList.remove('computed');
+  calculate();
+}
+
+function makeWoodPat(ctx, w, h) {
+  const off = document.createElement('canvas');
+  off.width = Math.max(Math.ceil(w), 2); off.height = Math.max(Math.ceil(h), 2);
+  const oc = off.getContext('2d');
+  const bg = oc.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, '#D4884A'); bg.addColorStop(.3, '#B86830');
+  bg.addColorStop(.7, '#A05828'); bg.addColorStop(1, '#8B4820');
+  oc.fillStyle = bg; oc.fillRect(0, 0, w, h);
+  [.18, .32, .48, .62, .75, .88].forEach((t, i) => {
+    const y = h * t;
+    oc.beginPath(); oc.moveTo(0, y);
+    oc.bezierCurveTo(w * .3, y - h * .04, w * .7, y + h * .04, w, y);
+    oc.strokeStyle = `rgba(50,20,5,${.08 + (i % 3) * .04})`;
+    oc.lineWidth = .6 + (i % 2) * .4; oc.stroke();
+  });
+  const sh = oc.createLinearGradient(0, 0, w * .6, 0);
+  sh.addColorStop(0, 'rgba(255,220,160,.25)'); sh.addColorStop(1, 'rgba(0,0,0,.15)');
+  oc.fillStyle = sh; oc.fillRect(0, 0, w, h);
+  return ctx.createPattern(off, 'no-repeat');
+}
+
+function woodGrad(ctx, x1, y1, x2, y2) {
+  const g = ctx.createLinearGradient(x1, y1, x2, y2);
+  g.addColorStop(0, '#5A3218'); g.addColorStop(.22, '#8B5525');
+  g.addColorStop(.5, '#A86830'); g.addColorStop(.78, '#7A4520');
+  g.addColorStop(1, '#4A2814');
+  return g;
+}
+
+function rr(ctx, x, y, w, h, r) {
+  if (w < 2 * r) r = w / 2;
+  if (h < 2 * r) r = h / 2;
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function drawMain(result) {
+  const {boxHeight} = result;
+  const titleEl = document.getElementById('vizTitleText');
+  if (boxHeight && boxHeight > 0) {
+    titleEl.textContent = `จำลองพื้นที่จริง 2D — ${slotDir === 'H' ? 'เรียงแนวนอน' : 'เรียงแนวตั้ง'}`;
+    draw2D(result);
+  } else {
+    titleEl.textContent = 'ภาพจำลองตำแหน่งกล่อง';
+    draw1D(result);
+  }
+}
+
+function draw1D({totalLength, boxSize, boxCount, gap, usedLength, remaining}) {
+  const canvas = document.getElementById('simCanvas');
+  const DPR = window.devicePixelRatio || 1;
+  const W = Math.max(canvas.parentElement.offsetWidth - 4, 200);
+  const PAD = 12, BOX_H = 64, DIM_T = 28, DIM_B = 28, H = DIM_T + BOX_H + DIM_B;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  const ctx = canvas.getContext('2d'); ctx.scale(DPR, DPR);
+  const drawW = W - PAD * 2, scale = drawW / totalLength;
+  const bw = Math.max(boxSize * scale, 1), gw = gap * scale, oy = DIM_T;
+  const drawCount = Math.min(boxCount, MAX_DRAW);
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#F0EAE0'; ctx.strokeStyle = '#C8C0B0'; ctx.lineWidth = 1;
+  rr(ctx, PAD, oy, drawW, BOX_H, 6); ctx.fill(); ctx.stroke();
+  if (gw > .5 && drawCount > 1) {
+    ctx.fillStyle = 'rgba(232,160,32,.18)'; ctx.strokeStyle = 'rgba(232,160,32,.55)';
+    ctx.lineWidth = .8; ctx.setLineDash([3, 3]);
+    for (let i = 0; i < drawCount - 1; i++) {
+      rr(ctx, PAD + i * (bw + gw) + bw, oy + 3, gw, BOX_H - 6, 3);
+      ctx.fill(); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  }
+  const rPx = remaining * scale;
+  if (rPx > 1) {
+    const rx = PAD + usedLength * scale;
+    ctx.fillStyle = 'rgba(160,160,160,.12)'; ctx.strokeStyle = 'rgba(160,160,160,.35)';
+    ctx.lineWidth = .8; ctx.setLineDash([4, 4]);
+    rr(ctx, rx, oy + 3, rPx, BOX_H - 6, 3); ctx.fill(); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  boxRects = [];
+  for (let i = 0; i < drawCount; i++) {
+    const bx = PAD + i * (bw + gw);
+    ctx.fillStyle = 'rgba(0,0,0,.10)'; rr(ctx, bx + 2, oy + 3, bw, BOX_H, 5); ctx.fill();
+    rr(ctx, bx, oy, bw, BOX_H, 5); ctx.save(); ctx.clip();
+    ctx.fillStyle = makeWoodPat(ctx, bw, BOX_H) || '#8B5225';
+    ctx.fillRect(bx, oy, bw, BOX_H); ctx.restore();
+    ctx.strokeStyle = '#4A2A0E'; ctx.lineWidth = 1;
+    rr(ctx, bx, oy, bw, BOX_H, 5); ctx.stroke();
+    if (bw >= 14) {
+      const fs = Math.min(11, Math.max(7, bw * .28));
+      ctx.font = `600 ${fs}px IBM Plex Mono,monospace`;
+      ctx.fillStyle = 'rgba(255,230,170,.90)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      let lbl = '';
+      if (boxCount <= 60) lbl = `${i + 1}`;
+      else if (i === 0) lbl = '1';
+      else if (i === drawCount - 1) lbl = `${drawCount}`;
+      else if (i === Math.floor(drawCount / 2)) lbl = '···';
+      if (lbl) ctx.fillText(lbl, bx + bw / 2, oy + BOX_H / 2);
+    }
+    if (i === 0 && bw >= 22) {
+      miniDimH(ctx, bx, bx + bw, oy - 8, `${boxSize.toFixed(2)} ซม.`, '#8B5C1A', 9);
+      extV(ctx, bx, oy, oy - 16, 'rgba(139,92,26,.5)');
+      extV(ctx, bx + bw, oy, oy - 16, 'rgba(139,92,26,.5)');
+    }
+    boxRects.push({x: bx, y: oy, w: bw, h: BOX_H, i});
+  }
+  if (drawCount < boxCount) {
+    ctx.fillStyle = 'rgba(80,40,10,.65)';
+    ctx.font = '500 11px IBM Plex Sans Thai,sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(`(แสดง ${drawCount} จาก ${boxCount} กล่อง)`, W / 2, oy + BOX_H / 2);
+  }
+  miniDimH(ctx, PAD, PAD + drawW, oy + BOX_H + 14, `รวม ${totalLength.toFixed(2)} ซม.`, '#2A5C8A', 9);
+  extV(ctx, PAD, oy + BOX_H, oy + BOX_H + 22, 'rgba(42,92,138,.4)');
+  extV(ctx, PAD + drawW, oy + BOX_H, oy + BOX_H + 22, 'rgba(42,92,138,.4)');
+}
+
+function draw2D({totalLength, boxSize, boxCount, gap, usedLength, remaining, boxHeight}) {
+  const canvas = document.getElementById('simCanvas');
+  const DPR = window.devicePixelRatio || 1;
+  const CONTAINER = Math.max(canvas.parentElement.offsetWidth - 4, 200);
+  const DIM = 48; const isH = slotDir === 'H';
+  const areaW = isH ? totalLength : boxHeight, areaH = isH ? boxHeight : totalLength;
+  const maxW = CONTAINER - DIM * 2, maxH = Math.min(520, window.innerHeight * 0.55);
+  const scale = Math.min(maxW / areaW, maxH / areaH, 60);
+  const drawW = areaW * scale, drawH = areaH * scale, W = drawW + DIM * 2, H = drawH + DIM * 2;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  const ctx = canvas.getContext('2d'); ctx.scale(DPR, DPR);
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#F5F0E8'; ctx.fillRect(DIM, DIM, drawW, drawH);
+  ctx.strokeStyle = '#C0B8A8'; ctx.lineWidth = 1; ctx.strokeRect(DIM, DIM, drawW, drawH);
+  const drawCount = Math.min(boxCount, MAX_DRAW);
+  const bSlat = boxSize * scale, gSlat = gap * scale, hSlat = boxHeight * scale;
+  boxRects = [];
+  if (isH) {
+    for (let i = 0; i < drawCount; i++) {
+      const bx = DIM + i * (bSlat + gSlat), by = DIM;
+      if (i < drawCount - 1 && gSlat > 0.5) {
+        ctx.fillStyle = 'rgba(232,160,32,.15)'; ctx.fillRect(bx + bSlat, by, gSlat, drawH);
+        ctx.strokeStyle = 'rgba(232,160,32,.4)'; ctx.lineWidth = .6; ctx.setLineDash([3, 3]);
+        ctx.strokeRect(bx + bSlat, by, gSlat, drawH); ctx.setLineDash([]);
+      }
+      const rad = Math.min(4, bSlat / 4, hSlat / 4);
+      rr(ctx, bx, by, bSlat, hSlat, rad); ctx.save(); ctx.clip();
+      ctx.fillStyle = woodGrad(ctx, bx, by, bx + bSlat, by); ctx.fillRect(bx, by, bSlat, hSlat);
+      ctx.restore();
+      ctx.strokeStyle = '#A8642A'; ctx.lineWidth = 1; rr(ctx, bx, by, bSlat, hSlat, rad); ctx.stroke();
+      if (bSlat >= 14 && hSlat >= 12) {
+        const fs = Math.min(12, Math.max(7, Math.min(bSlat, hSlat) * .2));
+        ctx.font = `600 ${fs}px IBM Plex Mono,monospace`;
+        ctx.fillStyle = '#FFF0C8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(`${i + 1}`, bx + bSlat / 2, by + hSlat / 2);
+      }
+      boxRects.push({x: bx, y: by, w: bSlat, h: hSlat, i});
+    }
+    const rPxH = remaining * scale;
+    if (rPxH > 1) {
+      const rx = DIM + usedLength * scale;
+      ctx.fillStyle = 'rgba(160,160,160,.15)'; ctx.strokeStyle = 'rgba(160,160,160,.35)';
+      ctx.lineWidth = .7; ctx.setLineDash([4, 4]);
+      ctx.fillRect(rx, DIM, rPxH, drawH); ctx.strokeRect(rx, DIM, rPxH, drawH);
+      ctx.setLineDash([]);
+    }
+    miniDimH(ctx, DIM, DIM + drawW, DIM + drawH + 16, `${totalLength.toFixed(2)} ซม.`, '#2A5C8A', 10);
+    extV(ctx, DIM, DIM + drawH, DIM + drawH + 24, 'rgba(42,92,138,.4)');
+    extV(ctx, DIM + drawW, DIM + drawH, DIM + drawH + 24, 'rgba(42,92,138,.4)');
+    miniDimV(ctx, DIM, DIM + drawH, DIM - 16, `${boxHeight.toFixed(2)} ซม.`, '#1A6B3A', 10);
+    extH(ctx, DIM, DIM - 24, DIM, 'rgba(26,107,58,.4)');
+    extH(ctx, DIM + drawH, DIM - 24, DIM, 'rgba(26,107,58,.4)');
+    if (bSlat >= 20) {
+      miniDimH(ctx, DIM, DIM + bSlat, DIM - 14, `B3=${boxSize.toFixed(2)}`, '#A0642A', 9);
+      extV(ctx, DIM, DIM, DIM - 20, 'rgba(160,100,42,.4)');
+      extV(ctx, DIM + bSlat, DIM, DIM - 20, 'rgba(160,100,42,.4)');
+    }
+  } else {
+    for (let i = 0; i < drawCount; i++) {
+      const bx = DIM, by = DIM + i * (bSlat + gSlat);
+      if (i < drawCount - 1 && gSlat > 0.5) {
+        ctx.fillStyle = 'rgba(232,160,32,.15)'; ctx.fillRect(bx, by + bSlat, drawW, gSlat);
+        ctx.strokeStyle = 'rgba(232,160,32,.4)'; ctx.lineWidth = .6; ctx.setLineDash([3, 3]);
+        ctx.strokeRect(bx, by + bSlat, drawW, gSlat); ctx.setLineDash([]);
+      }
+      const rad = Math.min(4, hSlat / 4, bSlat / 4);
+      rr(ctx, bx, by, hSlat, bSlat, rad); ctx.save(); ctx.clip();
+      ctx.fillStyle = woodGrad(ctx, bx, by, bx + hSlat, by); ctx.fillRect(bx, by, hSlat, bSlat);
+      ctx.restore();
+      ctx.strokeStyle = '#A8642A'; ctx.lineWidth = 1; rr(ctx, bx, by, hSlat, bSlat, rad); ctx.stroke();
+      if (hSlat >= 14 && bSlat >= 12) {
+        const fs = Math.min(12, Math.max(7, Math.min(hSlat, bSlat) * .2));
+        ctx.font = `600 ${fs}px IBM Plex Mono,monospace`;
+        ctx.fillStyle = '#FFF0C8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(`${i + 1}`, bx + hSlat / 2, by + bSlat / 2);
+      }
+      boxRects.push({x: bx, y: by, w: hSlat, h: bSlat, i});
+    }
+    const rPxV = remaining * scale;
+    if (rPxV > 1) {
+      const ry = DIM + usedLength * scale;
+      ctx.fillStyle = 'rgba(160,160,160,.15)'; ctx.strokeStyle = 'rgba(160,160,160,.35)';
+      ctx.lineWidth = .7; ctx.setLineDash([4, 4]);
+      ctx.fillRect(DIM, ry, drawW, rPxV); ctx.strokeRect(DIM, ry, drawW, rPxV);
+      ctx.setLineDash([]);
+    }
+    miniDimV(ctx, DIM, DIM + drawH, DIM - 16, `${totalLength.toFixed(2)} ซม.`, '#2A5C8A', 10);
+    extH(ctx, DIM, DIM - 24, DIM, 'rgba(42,92,138,.4)');
+    extH(ctx, DIM + drawH, DIM - 24, DIM, 'rgba(42,92,138,.4)');
+    miniDimH(ctx, DIM, DIM + drawW, DIM + drawH + 16, `${boxHeight.toFixed(2)} ซม.`, '#1A6B3A', 10);
+    extV(ctx, DIM, DIM + drawH, DIM + drawH + 24, 'rgba(26,107,58,.4)');
+    extV(ctx, DIM + drawW, DIM + drawH, DIM + drawH + 24, 'rgba(26,107,58,.4)');
+    if (bSlat >= 20) {
+      miniDimV(ctx, DIM, DIM + bSlat, DIM - 14, `B3=${boxSize.toFixed(2)}`, '#A0642A', 9);
+      extH(ctx, DIM, DIM, DIM - 20, 'rgba(160,100,42,.4)');
+      extH(ctx, DIM + bSlat, DIM, DIM - 20, 'rgba(160,100,42,.4)');
+    }
+  }
+  if (drawCount < boxCount) {
+    ctx.fillStyle = 'rgba(80,40,10,.65)';
+    ctx.font = '500 12px IBM Plex Sans Thai,sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(`(แสดง ${drawCount} จาก ${boxCount} กล่อง)`, DIM + drawW / 2, DIM + drawH / 2);
+  }
+}
+
+function miniDimH(ctx, x1, x2, y, label, color, fs) {
+  const mid = (x1 + x2) / 2;
+  ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = .8;
+  ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
+  const aw = Math.min(5, (x2 - x1) * .12), ah = 2.5;
+  if (x2 - x1 > 10) {
+    ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x1 + aw, y - ah); ctx.lineTo(x1 + aw, y + ah); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x2, y); ctx.lineTo(x2 - aw, y - ah); ctx.lineTo(x2 - aw, y + ah); ctx.closePath(); ctx.fill();
+  }
+  ctx.font = `500 ${fs}px IBM Plex Mono,monospace`;
+  const tw = ctx.measureText(label).width + 5;
+  ctx.fillStyle = 'rgba(245,242,236,.92)'; ctx.fillRect(mid - tw / 2, y - fs * .75, tw, fs * 1.5);
+  ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(label, mid, y); ctx.restore();
+}
+
+function miniDimV(ctx, y1, y2, x, label, color, fs) {
+  const mid = (y1 + y2) / 2;
+  ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = .8;
+  ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y2); ctx.stroke();
+  const ah = Math.min(5, (y2 - y1) * .12), aw = 2.5;
+  if (y2 - y1 > 10) {
+    ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x - aw, y1 + ah); ctx.lineTo(x + aw, y1 + ah); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x, y2); ctx.lineTo(x - aw, y2 - ah); ctx.lineTo(x + aw, y2 - ah); ctx.closePath(); ctx.fill();
+  }
+  ctx.font = `500 ${fs}px IBM Plex Mono,monospace`;
+  ctx.save(); ctx.translate(x, mid); ctx.rotate(-Math.PI / 2);
+  const tw = ctx.measureText(label).width + 5;
+  ctx.fillStyle = 'rgba(245,242,236,.92)'; ctx.fillRect(-tw / 2, -fs * .75, tw, fs * 1.5);
+  ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(label, 0, 0); ctx.restore(); ctx.restore();
+}
+
+function extV(ctx, x, y1, y2, color) {
+  ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = .6; ctx.setLineDash([2, 2]);
+  ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y2); ctx.stroke();
+  ctx.setLineDash([]); ctx.restore();
+}
+
+function extH(ctx, y, x1, x2, color) {
+  ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = .6; ctx.setLineDash([2, 2]);
+  ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
+  ctx.setLineDash([]); ctx.restore();
+}
+
+const cvs = document.getElementById('simCanvas'), tooltip = document.getElementById('tooltip');
+cvs.addEventListener('mousemove', e => {
+  if (!lastResult) return;
+  const rect = cvs.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) * (cvs.offsetWidth / rect.width);
+  const my = (e.clientY - rect.top) * (cvs.offsetHeight / rect.height);
+  const found = boxRects.find(b => mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h);
+  if (found) {
+    const s = found.i * (lastResult.boxSize + lastResult.gap);
+    tooltip.innerHTML = `กล่องที่ ${found.i + 1}<br>เริ่ม: ${s.toFixed(2)} ซม.<br>สิ้นสุด: ${(s + lastResult.boxSize).toFixed(2)} ซม.`;
+    tooltip.style.display = 'block';
+    tooltip.style.left = (e.clientX + 14) + 'px';
+    tooltip.style.top = (e.clientY - 10) + 'px';
+    cvs.style.cursor = 'crosshair';
+  } else {
+    tooltip.style.display = 'none'; cvs.style.cursor = 'default';
+  }
+});
+cvs.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
+
+function renderTable({boxCount, boxSize, gap}) {
+  const display = Math.min(boxCount, 500);
+  document.getElementById('rowCount').textContent = `${boxCount} กล่อง`;
+  let html = `<thead><tr><th>กล่องที่</th><th>เริ่ม (ซม.)</th><th>สิ้นสุด (ซม.)</th><th>สูตร</th></tr></thead><tbody>`;
+  for (let i = 0; i < display; i++) {
+    const pos = i * (boxSize + gap), end = pos + boxSize;
+    const f = i === 0 ? 'ชิดซ้าย = 0' : `${i} × (${boxSize.toFixed(2)} + ${gap.toFixed(2)})`;
+    html += `<tr><td style="font-weight:500">กล่องที่ ${i + 1}</td><td>${pos.toFixed(3)}</td><td>${end.toFixed(3)}</td><td style="color:var(--text2);font-size:11px">${f}</td></tr>`;
+  }
+  if (display < boxCount) {
+    html += `<tr><td colspan="4" style="text-align:center;color:var(--text3);font-size:12px;padding:10px">… แสดง ${display} จาก ${boxCount} แถว …</td></tr>`;
+  }
+  document.getElementById('posTable').innerHTML = html + '</tbody>';
+}
+
+function exportCSV() {
+  if (!lastResult) return;
+  const {boxCount, boxSize, gap} = lastResult;
+  let csv = 'กล่องที่,เริ่ม (ซม.),สิ้นสุด (ซม.),สูตร\n';
+  for (let i = 0; i < boxCount; i++) {
+    const pos = i * (boxSize + gap), end = pos + boxSize;
+    const f = i === 0 ? 'ชิดซ้าย = 0' : `${i} x (${boxSize.toFixed(2)} + ${gap.toFixed(2)})`;
+    csv += `${i + 1},${pos.toFixed(3)},${end.toFixed(3)},"${f}"\n`;
+  }
+  const blob = new Blob(['\uFEFF' + csv], {type: 'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'box_positions.csv'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function clearAll() {
+  ['totalLength', 'boxHeight', 'boxCount', 'gap', 'boxSize'].forEach(id => {
+    const el = document.getElementById(id); el.value = ''; el.classList.remove('computed');
+  });
+  document.getElementById('slatLength').value = '630';
+  ['badge2', 'badge4'].forEach(id => document.getElementById(id).style.display = 'none');
+  hideError(); hideWarn();
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('suggestCard').style.display = 'none';
+  lastResult = null; boxRects = [];
+}
+
+// ══ CAD ══
+function openCAD() {
+  if (!lastResult) return;
+  document.getElementById('cadModal').classList.add('open');
+  const {boxCount, boxSize, gap, totalLength, remaining, boxHeight} = lastResult;
+  document.getElementById('stBoxCount').textContent = boxCount;
+  document.getElementById('stBoxSize').textContent = boxSize.toFixed(2);
+  document.getElementById('stGap').textContent = gap.toFixed(2);
+  document.getElementById('stTotal').textContent = totalLength.toFixed(2);
+  document.getElementById('stHeight').textContent = boxHeight ? boxHeight.toFixed(2) : '—';
+  document.getElementById('stRem').textContent = remaining.toFixed(2);
+  setTimeout(() => { cadFit(); setupCadEvents(); }, 30);
+}
+
+function closeCAD() { document.getElementById('cadModal').classList.remove('open'); }
+
+function cadFit() {
+  if (!lastResult) return;
+  const wrap = document.getElementById('cadWrap');
+  const {totalLength, boxHeight} = lastResult;
+  const hasH = boxHeight && boxHeight > 0;
+  const isH = slotDir === 'H';
+  const MARGIN = 60;
+  if (hasH) {
+    const areaW = isH ? totalLength : boxHeight, areaH = isH ? boxHeight : totalLength;
+    const availW = wrap.clientWidth - MARGIN * 2, availH = wrap.clientHeight - MARGIN * 2;
+    cadZoomLevel = Math.max(0.5, Math.min(availW / areaW, availH / areaH, 80));
+    cadOffsetX = MARGIN; cadOffsetY = MARGIN + 40;
+  } else {
+    const availW = wrap.clientWidth - MARGIN * 2;
+    cadZoomLevel = Math.max(1, Math.min(availW / totalLength, 60));
+    cadOffsetX = MARGIN; cadOffsetY = 80;
+  }
+  drawCAD();
+}
+
+function cadZoomBtn(f) { cadZoomLevel = Math.max(0.5, Math.min(cadZoomLevel * f, 300)); drawCAD(); }
+
+function drawCAD() {
+  if (!lastResult) return;
+  const {boxHeight} = lastResult;
+  (boxHeight && boxHeight > 0) ? drawCAD2D() : drawCAD1D();
+}
+
+function drawGrid(ctx, W, H) {
+  ctx.strokeStyle = 'rgba(40,50,80,.35)'; ctx.lineWidth = .5;
+  const s = 40;
+  for (let x = 0; x < W; x += s) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y < H; y += s) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+}
+
+function cadDimH(ctx, x1, x2, y, label, color, fs, bold) {
+  if (x2 <= x1) return;
+  const mid = (x1 + x2) / 2;
+  ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = .8;
+  ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
+  const aw = Math.min(6, (x2 - x1) * .15), ah = 3;
+  if (x2 - x1 > 12) {
+    ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x1 + aw, y - ah); ctx.lineTo(x1 + aw, y + ah); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x2, y); ctx.lineTo(x2 - aw, y - ah); ctx.lineTo(x2 - aw, y + ah); ctx.closePath(); ctx.fill();
+  }
+  ctx.font = `${bold ? '700' : '500'} ${fs}px IBM Plex Mono,monospace`;
+  const tw = ctx.measureText(label).width + 6;
+  ctx.fillStyle = 'rgba(20,20,40,.85)'; ctx.fillRect(mid - tw / 2, y - fs * .8, tw, fs * 1.6);
+  ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(label, mid, y); ctx.restore();
+}
+
+function cadDimV(ctx, y1, y2, x, label, color, fs, bold) {
+  if (y2 <= y1) return;
+  const mid = (y1 + y2) / 2;
+  ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = .8;
+  ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y2); ctx.stroke();
+  const ah = Math.min(6, (y2 - y1) * .15), aw = 3;
+  if (y2 - y1 > 12) {
+    ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x - aw, y1 + ah); ctx.lineTo(x + aw, y1 + ah); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x, y2); ctx.lineTo(x - aw, y2 - ah); ctx.lineTo(x + aw, y2 - ah); ctx.closePath(); ctx.fill();
+  }
+  ctx.font = `${bold ? '700' : '500'} ${fs}px IBM Plex Mono,monospace`;
+  ctx.save(); ctx.translate(x, mid); ctx.rotate(-Math.PI / 2);
+  const tw = ctx.measureText(label).width + 6;
+  ctx.fillStyle = 'rgba(20,20,40,.85)'; ctx.fillRect(-tw / 2, -fs * .8, tw, fs * 1.6);
+  ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(label, 0, 0); ctx.restore(); ctx.restore();
+}
+
+function cadExtV(ctx, x, y1, y2, c) {
+  ctx.save(); ctx.strokeStyle = c; ctx.lineWidth = .5; ctx.setLineDash([2, 3]);
+  ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y2); ctx.stroke();
+  ctx.setLineDash([]); ctx.restore();
+}
+
+function cadExtH(ctx, y, x1, x2, c) {
+  ctx.save(); ctx.strokeStyle = c; ctx.lineWidth = .5; ctx.setLineDash([2, 3]);
+  ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
+  ctx.setLineDash([]); ctx.restore();
+}
+
+function drawCAD1D() {
+  const {totalLength, boxSize, boxCount, gap, usedLength, remaining} = lastResult;
+  const canvas = document.getElementById('cadCanvas');
+  const DPR = window.devicePixelRatio || 1;
+  const wrap = document.getElementById('cadWrap');
+  const Z = cadZoomLevel, OX = cadOffsetX, OY = cadOffsetY + 70;
+  const BOX_H = Math.max(40, Math.min(80, Z * 3));
+  const totalPx = totalLength * Z;
+  const W = Math.max(totalPx + OX * 2, wrap.clientWidth);
+  const H = Math.max(OY + BOX_H + 110, wrap.clientHeight);
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  const ctx = canvas.getContext('2d'); ctx.scale(DPR, DPR);
+  ctx.fillStyle = '#1A1A2E'; ctx.fillRect(0, 0, W, H); drawGrid(ctx, W, H);
+  const bw = boxSize * Z, gw = gap * Z;
+  cadDimH(ctx, OX, OX + totalPx, OY - 52, `รวม ${totalLength.toFixed(2)} ซม.`, '#4A9EDB', 11, true);
+  cadExtV(ctx, OX, OY - 14, OY - 64, '#4A9EDB');
+  cadExtV(ctx, OX + totalPx, OY - 14, OY - 64, '#4A9EDB');
+  for (let i = 0; i < boxCount; i++) {
+    const bx = OX + i * (bw + gw);
+    rr(ctx, bx, OY, bw, BOX_H, 4); ctx.save(); ctx.clip();
+    ctx.fillStyle = woodGrad(ctx, bx, OY, bx + bw, OY); ctx.fillRect(bx, OY, bw, BOX_H);
+    for (let k = 1; k < 4; k++) {
+      const lx = bx + (bw / 4) * k;
+      ctx.beginPath(); ctx.moveTo(lx, OY + 4);
+      ctx.bezierCurveTo(lx + 2, OY + BOX_H * .3, lx - 2, OY + BOX_H * .7, lx, OY + BOX_H - 4);
+      ctx.strokeStyle = 'rgba(40,15,3,.18)'; ctx.lineWidth = .7; ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle = '#A8642A'; ctx.lineWidth = 1.2; rr(ctx, bx, OY, bw, BOX_H, 4); ctx.stroke();
+    if (bw >= 16) {
+      const fs = Math.min(13, Math.max(8, bw * .22));
+      ctx.font = `700 ${fs}px IBM Plex Mono,monospace`;
+      ctx.fillStyle = '#FFF0C8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(`${i + 1}`, bx + bw / 2, OY + BOX_H / 2);
+    }
+    if (i < boxCount - 1 && gw > 0) {
+      const gx1 = bx + bw, gx2 = gx1 + gw;
+      ctx.fillStyle = 'rgba(18,18,30,.88)'; ctx.fillRect(gx1, OY, gw, BOX_H);
+      ctx.strokeStyle = 'rgba(232,160,32,.48)'; ctx.lineWidth = .8; ctx.setLineDash([4, 4]);
+      ctx.strokeRect(gx1, OY, gw, BOX_H); ctx.setLineDash([]);
+      cadDimH(ctx, gx1, gx2, OY + BOX_H + 20, `${gap.toFixed(2)}`, '#E8A020', 9, false);
+      cadExtV(ctx, gx1, OY + BOX_H, OY + BOX_H + 28, '#E8A020');
+      cadExtV(ctx, gx2, OY + BOX_H, OY + BOX_H + 28, '#E8A020');
+    }
+    cadDimH(ctx, bx, bx + bw, OY - 18, `${boxSize.toFixed(2)}`, '#A0642A', 9, false);
+    cadExtV(ctx, bx, OY, OY - 26, '#A0642A');
+    cadExtV(ctx, bx + bw, OY, OY - 26, '#A0642A');
+  }
+  if (remaining > 0.001) {
+    const rx = OX + usedLength * Z, rPx = remaining * Z;
+    ctx.fillStyle = 'rgba(120,120,120,.10)'; ctx.fillRect(rx, OY, rPx, BOX_H);
+    ctx.strokeStyle = 'rgba(120,120,120,.40)'; ctx.lineWidth = .6; ctx.setLineDash([5, 4]);
+    ctx.strokeRect(rx, OY, rPx, BOX_H); ctx.setLineDash([]);
+    cadDimH(ctx, rx, rx + rPx, OY + BOX_H + 20, `เหลือ ${remaining.toFixed(2)}`, '#888', 9, false);
+  }
+  ctx.fillStyle = '#4A9EDB'; ctx.font = '10px IBM Plex Mono,monospace';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('0', OX, OY + BOX_H + 52);
+  ctx.textAlign = 'right'; ctx.fillText(totalLength.toFixed(2) + ' ซม.', OX + totalPx, OY + BOX_H + 52);
+  document.getElementById('cadZoomInfo').textContent = Math.round(Z * 100 / 15) + '%';
+}
+
+function drawCAD2D() {
+  const {totalLength, boxSize, boxCount, gap, usedLength, remaining, boxHeight} = lastResult;
+  const canvas = document.getElementById('cadCanvas');
+  const DPR = window.devicePixelRatio || 1;
+  const wrap = document.getElementById('cadWrap');
+  const Z = cadZoomLevel, isH = slotDir === 'H', DIM = 60;
+  const areaWcm = isH ? totalLength : boxHeight, areaHcm = isH ? boxHeight : totalLength;
+  const drawW = areaWcm * Z, drawH = areaHcm * Z;
+  const OX = cadOffsetX + DIM, OY = cadOffsetY + DIM;
+  const W = Math.max(OX + drawW + DIM * 2, wrap.clientWidth);
+  const H = Math.max(OY + drawH + DIM * 2, wrap.clientHeight);
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  const ctx = canvas.getContext('2d'); ctx.scale(DPR, DPR);
+  ctx.fillStyle = '#1A1A2E'; ctx.fillRect(0, 0, W, H); drawGrid(ctx, W, H);
+  ctx.strokeStyle = 'rgba(100,150,220,.5)'; ctx.lineWidth = 1; ctx.strokeRect(OX, OY, drawW, drawH);
+  const bSlat = boxSize * Z, gSlat = gap * Z, hSlat = boxHeight * Z;
+  const drawCount = Math.min(boxCount, MAX_DRAW);
+  if (isH) {
+    for (let i = 0; i < drawCount; i++) {
+      const bx = OX + i * (bSlat + gSlat), by = OY;
+      if (i < drawCount - 1 && gSlat > 0) {
+        ctx.fillStyle = 'rgba(18,18,30,.88)'; ctx.fillRect(bx + bSlat, by, gSlat, drawH);
+        ctx.strokeStyle = 'rgba(232,160,32,.48)'; ctx.lineWidth = .7; ctx.setLineDash([4, 4]);
+        ctx.strokeRect(bx + bSlat, by, gSlat, drawH); ctx.setLineDash([]);
+      }
+      const rad = Math.min(5, bSlat / 4, hSlat / 4);
+      rr(ctx, bx, by, bSlat, hSlat, rad); ctx.save(); ctx.clip();
+      ctx.fillStyle = woodGrad(ctx, bx, by, bx + bSlat, by); ctx.fillRect(bx, by, bSlat, hSlat);
+      ctx.restore();
+      ctx.strokeStyle = '#A8642A'; ctx.lineWidth = 1.2; rr(ctx, bx, by, bSlat, hSlat, rad); ctx.stroke();
+      if (bSlat >= 16 && hSlat >= 16) {
+        const fs = Math.min(13, Math.max(8, Math.min(bSlat, hSlat) * .18));
+        ctx.font = `700 ${fs}px IBM Plex Mono,monospace`;
+        ctx.fillStyle = '#FFF0C8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(`${i + 1}`, bx + bSlat / 2, by + hSlat / 2);
+      }
+      if (i < drawCount - 1 && gSlat > 0) {
+        const gx1 = bx + bSlat, gx2 = gx1 + gSlat;
+        cadDimH(ctx, gx1, gx2, OY + drawH + 18, `${gap.toFixed(2)}`, '#E8A020', 9, false);
+        cadExtV(ctx, gx1, OY + drawH, OY + drawH + 26, '#E8A020');
+        cadExtV(ctx, gx2, OY + drawH, OY + drawH + 26, '#E8A020');
+      }
+      cadDimH(ctx, bx, bx + bSlat, OY - 16, `${boxSize.toFixed(2)}`, '#A0642A', 9, false);
+      cadExtV(ctx, bx, OY, OY - 22, '#A0642A');
+      cadExtV(ctx, bx + bSlat, OY, OY - 22, '#A0642A');
+    }
+    const rPx2DH = remaining * Z;
+    if (rPx2DH > 1) {
+      const rx = OX + usedLength * Z;
+      ctx.fillStyle = 'rgba(120,120,120,.1)'; ctx.fillRect(rx, OY, rPx2DH, drawH);
+      ctx.strokeStyle = 'rgba(120,120,120,.4)'; ctx.lineWidth = .6; ctx.setLineDash([5, 4]);
+      ctx.strokeRect(rx, OY, rPx2DH, drawH); ctx.setLineDash([]);
+      cadDimH(ctx, rx, rx + rPx2DH, OY + drawH + 18, `เหลือ ${remaining.toFixed(2)}`, '#888', 9, false);
+    }
+    cadDimH(ctx, OX, OX + drawW, OY - 38, `รวม ${totalLength.toFixed(2)} ซม.`, '#4A9EDB', 11, true);
+    cadExtV(ctx, OX, OY - 10, OY - 48, '#4A9EDB');
+    cadExtV(ctx, OX + drawW, OY - 10, OY - 48, '#4A9EDB');
+    cadDimV(ctx, OY, OY + drawH, OX - 18, `${boxHeight.toFixed(2)} ซม.`, '#2EAA5A', 10, true);
+    cadExtH(ctx, OY, OX - 8, OX - 26, '#2EAA5A');
+    cadExtH(ctx, OY + drawH, OX - 8, OX - 26, '#2EAA5A');
+  } else {
+    for (let i = 0; i < drawCount; i++) {
+      const bx = OX, by = OY + i * (bSlat + gSlat);
+      if (i < drawCount - 1 && gSlat > 0) {
+        ctx.fillStyle = 'rgba(18,18,30,.88)'; ctx.fillRect(bx, by + bSlat, drawW, gSlat);
+        ctx.strokeStyle = 'rgba(232,160,32,.48)'; ctx.lineWidth = .7; ctx.setLineDash([4, 4]);
+        ctx.strokeRect(bx, by + bSlat, drawW, gSlat); ctx.setLineDash([]);
+      }
+      const rad = Math.min(5, hSlat / 4, bSlat / 4);
+      rr(ctx, bx, by, hSlat, bSlat, rad); ctx.save(); ctx.clip();
+      ctx.fillStyle = woodGrad(ctx, bx, by, bx + hSlat, by); ctx.fillRect(bx, by, hSlat, bSlat);
+      ctx.restore();
+      ctx.strokeStyle = '#A8642A'; ctx.lineWidth = 1.2; rr(ctx, bx, by, hSlat, bSlat, rad); ctx.stroke();
+      if (hSlat >= 16 && bSlat >= 16) {
+        const fs = Math.min(13, Math.max(8, Math.min(hSlat, bSlat) * .18));
+        ctx.font = `700 ${fs}px IBM Plex Mono,monospace`;
+        ctx.fillStyle = '#FFF0C8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(`${i + 1}`, bx + hSlat / 2, by + bSlat / 2);
+      }
+      if (i < drawCount - 1 && gSlat > 0) {
+        const gy1 = by + bSlat, gy2 = gy1 + gSlat;
+        cadDimV(ctx, gy1, gy2, OX + drawW + 18, `${gap.toFixed(2)}`, '#E8A020', 9, false);
+        cadExtH(ctx, gy1, OX + drawW, OX + drawW + 26, '#E8A020');
+        cadExtH(ctx, gy2, OX + drawW, OX + drawW + 26, '#E8A020');
+      }
+      cadDimV(ctx, by, by + bSlat, OX - 16, `${boxSize.toFixed(2)}`, '#A0642A', 9, false);
+      cadExtH(ctx, by, OX, OX - 22, '#A0642A');
+      cadExtH(ctx, by + bSlat, OX, OX - 22, '#A0642A');
+    }
+    const rPx2DV = remaining * Z;
+    if (rPx2DV > 1) {
+      const ry = OY + usedLength * Z;
+      ctx.fillStyle = 'rgba(120,120,120,.1)'; ctx.fillRect(OX, ry, drawW, rPx2DV);
+      ctx.strokeStyle = 'rgba(120,120,120,.4)'; ctx.lineWidth = .6; ctx.setLineDash([5, 4]);
+      ctx.strokeRect(OX, ry, drawW, rPx2DV); ctx.setLineDash([]);
+      cadDimV(ctx, ry, ry + rPx2DV, OX + drawW + 18, `เหลือ ${remaining.toFixed(2)}`, '#888', 9, false);
+    }
+    cadDimV(ctx, OY, OY + drawH, OX - 38, `รวม ${totalLength.toFixed(2)} ซม.`, '#4A9EDB', 11, true);
+    cadExtH(ctx, OY, OX - 10, OX - 48, '#4A9EDB');
+    cadExtH(ctx, OY + drawH, OX - 10, OX - 48, '#4A9EDB');
+    cadDimH(ctx, OX, OX + drawW, OY - 18, `${boxHeight.toFixed(2)} ซม.`, '#2EAA5A', 10, true);
+    cadExtV(ctx, OX, OY - 8, OY - 26, '#2EAA5A');
+    cadExtV(ctx, OX + drawW, OY - 8, OY - 26, '#2EAA5A');
+  }
+  if (drawCount < boxCount) {
+    ctx.fillStyle = 'rgba(255,240,180,.7)'; ctx.font = '500 13px IBM Plex Sans Thai,sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(`(แสดง ${drawCount} จาก ${boxCount} กล่อง)`, OX + drawW / 2, OY + drawH / 2);
+  }
+  document.getElementById('cadZoomInfo').textContent = Math.round(Z * 100 / 15) + '%';
+}
+
+function setupCadEvents() {
+  const wrap = document.getElementById('cadWrap');
+  wrap.onmousedown = e => {
+    cadDragging = true; wrap.classList.add('grabbing');
+    cadDragStart = {x: e.clientX, y: e.clientY};
+    cadDragOrigin = {x: cadOffsetX, y: cadOffsetY};
+  };
+  wrap.onmousemove = e => {
+    if (!cadDragging) return;
+    cadOffsetX = cadDragOrigin.x + (e.clientX - cadDragStart.x);
+    cadOffsetY = cadDragOrigin.y + (e.clientY - cadDragStart.y);
+    cadOffsetX = Math.max(-3000, Math.min(cadOffsetX, 3000));
+    cadOffsetY = Math.max(-1000, Math.min(cadOffsetY, 1000));
+    drawCAD();
+  };
+  wrap.onmouseup = wrap.onmouseleave = () => { cadDragging = false; wrap.classList.remove('grabbing'); };
+  wrap.addEventListener('wheel', e => {
+    e.preventDefault(); cadZoomBtn(e.deltaY < 0 ? 1.1 : 0.91);
+  }, {passive: false});
+}
+
+document.addEventListener('keydown', e => {
+  if (document.getElementById('cadModal').classList.contains('open')) {
+    if (e.key === 'Escape') closeCAD();
+    if (e.key === '+' || e.key === '=') cadZoomBtn(1.2);
+    if (e.key === '-') cadZoomBtn(0.83);
+    if (e.key === '0') cadFit();
+  }
+});
+
+function drawPreview() {
+  const canvas = document.getElementById('previewCanvas');
+  const DPR = window.devicePixelRatio || 1;
+  const W = Math.max(canvas.parentElement.offsetWidth, 300), H = 140;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  const ctx = canvas.getContext('2d'); ctx.scale(DPR, DPR);
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#1A0E06'); bg.addColorStop(1, '#2E1A0A');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  const SW = 20, GW = 7, STEP = SW + GW, SH = 100, SY = (H - SH) / 2;
+  const count = Math.ceil(W / STEP) + 1;
+  for (let i = 0; i < count; i++) {
+    const x = i * STEP, sw = Math.min(SW, W - x); if (sw < 2) break;
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; rr(ctx, x + 2, SY + 4, sw, SH, 3); ctx.fill();
+    rr(ctx, x, SY, sw, SH, 3); ctx.save(); ctx.clip();
+    const wg = ctx.createLinearGradient(x, SY, x + sw, SY);
+    wg.addColorStop(0, '#C8854A'); wg.addColorStop(.15, '#A86A32');
+    wg.addColorStop(.4, '#8B5225'); wg.addColorStop(.7, '#7A4520');
+    wg.addColorStop(.9, '#9B5C30'); wg.addColorStop(1, '#6B3A18');
+    ctx.fillStyle = wg; ctx.fillRect(x, SY, sw, SH);
+    const gc = Math.floor(sw / 3);
+    for (let g = 0; g < gc; g++) {
+      const gx = x + (g / gc) * sw + Math.random() * 2, a = .06 + Math.random() * .10;
+      ctx.beginPath(); ctx.moveTo(gx, SY);
+      ctx.bezierCurveTo(gx + (Math.random() - .5) * 3, SY + SH * .3, gx + (Math.random() - .5) * 3, SY + SH * .7, gx + (Math.random() - .5) * 2, SY + SH);
+      ctx.strokeStyle = `rgba(40,15,3,${a})`; ctx.lineWidth = .6 + Math.random() * .8; ctx.stroke();
+    }
+    if (i % 5 === 2 && sw >= 14) {
+      const kx = x + sw / 2, ky = SY + SH * .35, kr = Math.min(sw * .18, 5);
+      ctx.beginPath(); ctx.ellipse(kx, ky, kr, kr * 1.3, .3, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(40,15,3,.25)'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    const sh = ctx.createLinearGradient(x, 0, x + sw, 0);
+    sh.addColorStop(0, 'rgba(255,220,160,.22)'); sh.addColorStop(.2, 'rgba(255,200,120,.08)');
+    sh.addColorStop(1, 'rgba(0,0,0,.15)');
+    ctx.fillStyle = sh; ctx.fillRect(x, SY, sw, SH); ctx.restore();
+    ctx.strokeStyle = 'rgba(50,22,5,.80)'; ctx.lineWidth = .8; rr(ctx, x, SY, sw, SH, 3); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 3, SY + 1); ctx.lineTo(x + sw - 3, SY + 1);
+    ctx.strokeStyle = 'rgba(255,210,140,.30)'; ctx.lineWidth = 1.2; ctx.stroke();
+    if (i < count - 1) {
+      const gx2 = x + sw;
+      const gg = ctx.createLinearGradient(gx2, 0, gx2 + GW, 0);
+      gg.addColorStop(0, 'rgba(0,0,0,.55)'); gg.addColorStop(.5, 'rgba(10,4,1,.40)');
+      gg.addColorStop(1, 'rgba(0,0,0,.20)');
+      ctx.fillStyle = gg; ctx.fillRect(gx2, SY, GW, SH);
+    }
+  }
+  const vig = ctx.createLinearGradient(0, 0, W, 0);
+  vig.addColorStop(0, 'rgba(0,0,0,.55)'); vig.addColorStop(.08, 'rgba(0,0,0,0)');
+  vig.addColorStop(.92, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,.55)');
+  ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H);
+  const vigV = ctx.createLinearGradient(0, 0, 0, H);
+  vigV.addColorStop(0, 'rgba(0,0,0,.40)'); vigV.addColorStop(.15, 'rgba(0,0,0,0)');
+  vigV.addColorStop(.85, 'rgba(0,0,0,0)'); vigV.addColorStop(1, 'rgba(0,0,0,.50)');
+  ctx.fillStyle = vigV; ctx.fillRect(0, 0, W, H);
+}
+
+setTimeout(drawPreview, 50);
+let resizeTimer;
+function debounceDraw() {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { drawPreview(); if (lastResult) drawMain(lastResult); }, 120);
+}
+window.addEventListener('resize', debounceDraw);
+if (typeof ResizeObserver !== 'undefined') {
+  const ro = new ResizeObserver(debounceDraw);
+  ro.observe(document.getElementById('previewCanvas').parentElement);
+}
+</script>
+</body>
+</html>
