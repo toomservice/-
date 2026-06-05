@@ -315,15 +315,15 @@ function calculate() {
   const remaining = totalLength - usedLength;
   const boxHeight = parseFloat(document.getElementById('boxHeight').value) || 0;
   const slatLength = parseFloat(document.getElementById('slatLength').value) || 0;
-  let slatsPerRow = 1, totalSlats = 0, wastePerSlat = 0;
+  let piecesPerSlat = 1, totalSlats = 0, wastePerSlat = 0;
   if (slatLength > 0 && boxHeight > 0) {
-    slatsPerRow = Math.ceil(boxHeight / slatLength);
-    const usedPerSlat = boxHeight / slatsPerRow;
-    wastePerSlat = slatLength - usedPerSlat;
-    totalSlats = boxCount * slatsPerRow;
+    piecesPerSlat = Math.floor(slatLength / boxHeight);   // ท่อนที่ได้จาก 1 เส้น
+    if (piecesPerSlat < 1) piecesPerSlat = 1;
+    wastePerSlat = slatLength - piecesPerSlat * boxHeight; // เศษที่เหลือต่อเส้น
+    totalSlats = Math.ceil(boxCount / piecesPerSlat);      // เส้นที่ต้องใช้ทั้งหมด
   }
 
-  lastResult = {totalLength, boxSize, boxCount, gap, usedLength, remaining, boxHeight, slatLength, slatsPerRow, totalSlats, wastePerSlat};
+  lastResult = {totalLength, boxSize, boxCount, gap, usedLength, remaining, boxHeight, slatLength, piecesPerSlat, totalSlats, wastePerSlat};
   renderSummary(lastResult);
   renderSuggestions({totalLength, boxSize, gap: hasGap ? gap : null, remaining});
   document.getElementById('results').style.display = 'block';
@@ -337,7 +337,7 @@ function setBadge(id, t, cls) {
   el.textContent = t; el.className = 'badge ' + cls; el.style.display = '';
 }
 
-function renderSummary({boxCount, gap, usedLength, remaining, slatLength, boxHeight, slatsPerRow, totalSlats, wastePerSlat}) {
+function renderSummary({boxCount, gap, usedLength, remaining, slatLength, boxHeight, piecesPerSlat, totalSlats, wastePerSlat}) {
   const rc = remaining < 0.01 ? 'var(--success)' : 'var(--text)';
   const cards = [
     {label: 'ระยะห่าง gap', val: gap.toFixed(2), unit: 'ซม.', c: ''},
@@ -346,7 +346,7 @@ function renderSummary({boxCount, gap, usedLength, remaining, slatLength, boxHei
   ];
   if (slatLength > 0 && boxHeight > 0) {
     cards.push(
-      {label: 'เส้นต่อ 1 แนว', val: slatsPerRow, unit: 'เส้น', c: ''},
+      {label: 'ท่อนต่อ 1 เส้น', val: piecesPerSlat, unit: 'ท่อน', c: ''},
       {label: 'ระแนงทั้งหมด', val: totalSlats, unit: 'เส้น', c: 'var(--accent)'},
       {label: 'เศษตัดทิ้ง/เส้น', val: wastePerSlat.toFixed(2), unit: 'ซม.', c: ''}
     );
@@ -354,7 +354,7 @@ function renderSummary({boxCount, gap, usedLength, remaining, slatLength, boxHei
   const normalCards = cards.map(c =>
     `<div class="stat"><div class="stat-label">${c.label}</div><div class="stat-val" style="color:${c.c || 'var(--text)'}">${c.val}</div><div class="stat-unit">${c.unit}</div></div>`
   ).join('');
-  const answerCard = `<div class="stat answer-card"><div class="stat-label">คำตอบ — จำนวนกล่องทั้งหมด</div><div class="stat-val">${boxCount}</div><div class="stat-unit">กล่อง</div></div>`;
+  const answerCard = `<div class="stat answer-card"><div class="stat-label">คำตอบ — จำนวนท่อนทั้งหมด</div><div class="stat-val">${boxCount}</div><div class="stat-unit">ท่อน</div></div>`;
   document.getElementById('summaryRow').innerHTML = normalCards + answerCard;
 }
 
